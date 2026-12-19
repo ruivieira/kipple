@@ -354,6 +354,11 @@ fn parse_param(spec: &str, style: ParamStyle) -> Result<Param, String> {
         default
     };
 
+    // Environment variables in a default (`$PWD`, `${HOME}`) resolve when the
+    // snippet is read, so the form shows the real value instead of a token
+    // the script would have to expand itself.
+    let default = default.map(|d| expand_env(&d, |name| std::env::var(name).ok()));
+
     let required = kind != ParamKind::Bool && !optional && default.is_none();
     Ok(Param {
         name,
@@ -363,6 +368,49 @@ fn parse_param(spec: &str, style: ParamStyle) -> Result<Param, String> {
         choices,
         required,
     })
+}
+
+/// Replace `$NAME` and `${NAME}` in `text` with `lookup(NAME)`. References to
+/// unset variables, and `$` that does not start a valid name, stay literal.
+fn expand_env(text: &str, lookup: impl Fn(&str) -> Option<String>) -> String {
+    let valid_name = |name: &str| {
+        let mut chars = name.chars();
+        matches!(chars.next(), Some(c) if c.is_ascii_alphabetic() || c == '_')
+            && chars.all(|c| c.is_ascii_alphanumeric() || c == '_')
+    };
+    let mut out = String::with_capacity(text.len());
+    let mut rest = text;
+    while let Some(pos) = rest.find('$') {
+        out.push_str(&rest[..pos]);
+        let after = &rest[pos + 1..];
+        let (name, consumed) = if let Some(braced) = after.strip_prefix('{') {
+            match braced.find('}') {
+                Some(end) => (&braced[..end], 2 + end + 1),
+                None => {
+                    out.push('$');
+                    rest = after;
+                    continue;
+                }
+            }
+        } else {
+            let end = after
+                .find(|c: char| !(c.is_ascii_alphanumeric() || c == '_'))
+                .unwrap_or(after.len());
+            (&after[..end], 1 + end)
+        };
+        if valid_name(name) {
+            match lookup(name) {
+                Some(value) => out.push_str(&value),
+                None => out.push_str(&rest[pos..pos + consumed]),
+            }
+            rest = &rest[pos + consumed..];
+        } else {
+            out.push('$');
+            rest = after;
+        }
+    }
+    out.push_str(rest);
+    out
 }
 
 /// `name`, `name?`, `name:int`, `name?: float` — the `?` marks the parameter
@@ -470,6 +518,39 @@ mod tests {
         assert_eq!(note.name, "note");
         assert_eq!(note.description, "A note (no dash needed)");
         assert!(!note.required);
+    }
+
+    #[test]
+    fn expands_env_vars_in_defaults() {
+        fn lookup(name: &str) -> Option<String> {
+            match name {
+                "PWD" => Some("/tmp/work".to_string()),
+                "X" => Some("y".to_string()),
+                _ => None,
+            }
+        }
+        assert_eq!(expand_env("dir:$PWD", lookup), "dir:/tmp/work");
+        assert_eq!(expand_env("${X}/${X}", lookup), "y/y");
+        assert_eq!(expand_env("$MISSING/keep", lookup), "$MISSING/keep");
+        assert_eq!(
+            expand_env("100$ $1 ${bad-name}", lookup),
+            "100$ $1 ${bad-name}"
+        );
+        assert_eq!(expand_env("plain", lookup), "plain");
+    }
+
+    #[test]
+    fn default_resolves_from_environment() {
+        let s = parse(concat!(
+            "#!/usr/bin/env bash\n",
+            "# @description work in a directory\n",
+            "# @param --dir = $PWD - Directory\n",
+            "echo hi\n",
+        ))
+        .unwrap();
+        let dir = &s.params[0];
+        let expected = std::env::var("PWD").expect("test runner sets PWD");
+        assert_eq!(dir.default.as_deref(), Some(expected.as_str()));
     }
 
     #[test]

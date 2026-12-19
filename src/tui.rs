@@ -33,6 +33,13 @@ use crate::snippet::{ParamKind, Snippet, Widget, is_true};
 
 type Term = Terminal<CrosstermBackend<Stdout>>;
 
+/// Style of the box borders that frame the picker and unfocused form fields.
+/// Bright black (ANSI 8), which terminal palettes map to a dark grey -- Moonfly
+/// has #323437 on a #1c1c1c background -- so the frames recede behind the text
+/// instead of drawing in the default foreground, usually near-white. A focused
+/// field keeps its cyan border as the focus cue.
+const BORDER: Style = Style::new().fg(Color::DarkGray);
+
 static PANIC_HOOK_SET: AtomicBool = AtomicBool::new(false);
 
 pub enum FormOutcome {
@@ -334,14 +341,18 @@ fn draw_picker(
     q.extend(st.query.spans());
     f.render_widget(
         Paragraph::new(Line::from(q))
-            .block(Block::bordered().title(format!(" kipple · {} snippets ", snippets.len()))),
+            .block(
+                Block::bordered()
+                    .border_style(BORDER)
+                    .title(format!(" kipple · {} snippets ", snippets.len())),
+            ),
         chunks[0],
     );
 
     if st.matches.is_empty() {
         f.render_widget(
             Paragraph::new(Span::styled("no matches", Style::new().dim()))
-                .block(Block::bordered().title(" snippets ")),
+                .block(Block::bordered().border_style(BORDER).title(" snippets ")),
             chunks[1],
         );
     } else {
@@ -366,7 +377,7 @@ fn draw_picker(
             })
             .collect();
         let list = List::new(items)
-            .block(Block::bordered().title(" snippets "))
+            .block(Block::bordered().border_style(BORDER).title(" snippets "))
             .highlight_style(
                 Style::new()
                     .fg(Color::Black)
@@ -694,7 +705,7 @@ fn draw_fields(f: &mut Frame, area: Rect, st: &mut Form, snippet: &Snippet) {
         let border_style = if focused {
             Style::new().fg(Color::Cyan)
         } else {
-            Style::new().dim()
+            BORDER
         };
         let block = Block::bordered().border_style(border_style);
         let content: Line = match &st.fields[i] {
