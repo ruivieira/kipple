@@ -83,6 +83,12 @@ Combine the modifiers: `# @--count?:int = 1 - How often`. The description
 lives after ` - ` (or directly after the name: `# @param note A note`).
 Parameter names are letters, digits, `_` and `-`; flags may start with `-`.
 
+A `= default` value expands `$NAME` and `${NAME}` from the environment when
+the snippet is read, so `# @param --dir = $PWD - Directory` prefills the form
+with the directory kipple was started in (and `kipple show` prints the
+resolved path). An unset variable and any `$` that does not start a name stay
+literal — `$1`, `${bad-name}` and a trailing `$` are untouched.
+
 There is **no `{{...}}` substitution** — the body runs as-is. A leftover
 `{{name}}` in the body prints a warning so old templates are easy to spot.
 
