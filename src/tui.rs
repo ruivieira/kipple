@@ -737,3 +737,85 @@ fn draw_fields(f: &mut Frame, area: Rect, st: &mut Form, snippet: &Snippet) {
         f.render_widget(Paragraph::new(content).block(block), input_area);
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::snippet::parse_str;
+    use std::path::Path;
+
+    fn key(code: KeyCode) -> KeyEvent {
+        KeyEvent::new(code, KeyModifiers::NONE)
+    }
+
+    fn snippet(src: &str) -> Snippet {
+        parse_str("t", Path::new("t.sh"), src).unwrap()
+    }
+
+    #[test]
+    fn text_input_edits_and_moves_cursor() {
+        let mut t = TextInput::default();
+        for c in "abc".chars() {
+            t.insert(c);
+        }
+        assert_eq!(t.value, "abc");
+        t.left();
+        t.insert('X');
+        assert_eq!(t.value, "abXc");
+        t.backspace();
+        assert_eq!(t.value, "abc");
+        t.home();
+        t.delete();
+        assert_eq!(t.value, "bc");
+        t.end();
+        t.insert('!');
+        assert_eq!(t.value, "bc!");
+        t.clear();
+        assert_eq!(t.value, "");
+        assert_eq!(t.cursor, 0);
+    }
+
+    #[test]
+    fn choice_field_cycles_and_submits() {
+        let sn = snippet("#!/bin/sh\n# @param lang ? en | fr | es - l\necho $1\n");
+        let mut form = Form::new(&sn, &HashMap::new());
+        assert!(matches!(form.key(key(KeyCode::Right), &sn), KeyResult::Continue));
+        assert!(matches!(form.key(key(KeyCode::Right), &sn), KeyResult::Continue));
+        assert!(matches!(form.key(key(KeyCode::Left), &sn), KeyResult::Continue));
+        match form.key(key(KeyCode::Enter), &sn) {
+            KeyResult::Submit(values) => assert_eq!(values, vec!["fr"]),
+            _ => panic!("expected submit"),
+        }
+    }
+
+    #[test]
+    fn checkbox_toggles() {
+        let sn = snippet("#!/bin/sh\n# @--wrap - w\necho $1\n");
+        let mut form = Form::new(&sn, &HashMap::new());
+        assert!(matches!(form.key(key(KeyCode::Char(' ')), &sn), KeyResult::Continue));
+        match form.key(key(KeyCode::Enter), &sn) {
+            KeyResult::Submit(values) => assert_eq!(values, vec!["true"]),
+            _ => panic!("expected submit"),
+        }
+    }
+
+    #[test]
+    fn invalid_value_keeps_form_open_with_error() {
+        let sn = snippet("#!/bin/sh\n# @param port:int - p\necho $1\n");
+        let mut form = Form::new(&sn, &HashMap::new());
+        for c in "abc".chars() {
+            form.key(key(KeyCode::Char(c)), &sn);
+        }
+        assert!(matches!(form.key(key(KeyCode::Enter), &sn), KeyResult::Continue));
+        assert!(form.error.is_some());
+    }
+
+    #[test]
+    fn esc_and_ctrl_c_cancel() {
+        let sn = snippet("#!/bin/sh\n# @param name - n\necho $1\n");
+        let mut form = Form::new(&sn, &HashMap::new());
+        assert!(matches!(form.key(key(KeyCode::Esc), &sn), KeyResult::Back));
+        let quit = KeyEvent::new(KeyCode::Char('c'), KeyModifiers::CONTROL);
+        assert!(matches!(form.key(quit, &sn), KeyResult::Quit));
+    }
+}

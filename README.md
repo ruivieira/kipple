@@ -4,6 +4,11 @@
   <img src="images/retrofuturism.jpg" alt="En l'an 2000 — a couple listening to the Gazette phonograph, 1910 retrofuturistic postcard by Villemard" width="360">
 </div>
 
+<div align="center">
+  <a href="https://crates.io/crates/kipple"><img src="https://img.shields.io/crates/v/kipple.svg" alt="crates.io version"></a>
+  <a href="https://github.com/ruivieira/kipple/actions/workflows/ci.yml"><img src="https://github.com/ruivieira/kipple/actions/workflows/ci.yml/badge.svg?branch=main" alt="CI status"></a>
+</div>
+
 Snippet manager: **every snippet is an executable file** whose declared
 parameters are passed to it as command-line arguments.
 
