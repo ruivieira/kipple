@@ -1,5 +1,9 @@
 # kipple
 
+<div align="center">
+  <img src="images/retrofuturism.jpg" alt="En l'an 2000 — a couple listening to the Gazette phonograph, 1910 retrofuturistic postcard by Villemard" width="360">
+</div>
+
 Snippet manager: **every snippet is an executable file** whose declared
 parameters are passed to it as command-line arguments.
 
@@ -147,3 +151,7 @@ python3 tests/tui_smoke.py  # drives the real TUI through a pty
 ## License
 
 AGPL-3.0
+
+Header image: *En l'an 2000* ("Audio journal" / *Hearing the Newspaper*),
+Villemard, 1910 — public domain, via
+[Wikimedia Commons](https://commons.wikimedia.org/wiki/File:France_in_XXI_Century._Audio_journal.jpg).
