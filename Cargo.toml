@@ -5,6 +5,7 @@ edition = "2024"
 description = "Snippet manager: executable files as templates, filled in through a TUI form"
 license = "AGPL-3.0-or-later"
 readme = "README.md"
+repository = "https://github.com/ruivieira/kipple"
 
 [dependencies]
 anyhow = "1.0.105"

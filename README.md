@@ -156,7 +156,7 @@ python3 tests/tui_smoke.py  # drives the real TUI through a pty
 
 ## License
 
-AGPL-3.0
+AGPL-3.0-or-later
 
 Header image: *En l'an 2000* ("Audio journal" / *Hearing the Newspaper*),
 Villemard, 1910 — public domain, via
